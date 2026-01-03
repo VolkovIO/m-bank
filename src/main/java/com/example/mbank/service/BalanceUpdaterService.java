@@ -5,7 +5,6 @@ import com.example.mbank.entity.User;
 import com.example.mbank.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,7 +37,7 @@ public class BalanceUpdaterService {
 
     // Метод, который будет вызываться каждые 30 секунд
     @Transactional
-    @Scheduled(fixedRate = 30000, initialDelay = 30000)
+//    @Scheduled(fixedRate = 30000, initialDelay = 30000)
     public void updateBalances() {
         List<User> users = userRepository.findAll();
 
