@@ -1,12 +1,16 @@
 package com.example.mbank;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.example.mbank.entity.Account;
 import com.example.mbank.entity.User;
 import com.example.mbank.repository.UserRepository;
 import com.example.mbank.service.TransferService;
 import java.math.BigDecimal;
+import javax.persistence.EntityManager;
+import javax.persistence.PersistenceContext;
+import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -14,11 +18,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+@Slf4j
 @Tag("integration")
 @SpringBootTest
 @Testcontainers
@@ -36,6 +40,9 @@ class TransferServiceIT {
     registry.add("spring.jpa.hibernate.ddl-auto", () -> "create-drop");
   }
 
+  @PersistenceContext
+  private EntityManager entityManager;
+
   @Autowired
   private UserRepository userRepository;
 
@@ -46,8 +53,9 @@ class TransferServiceIT {
   private Long recipientId;
 
   @BeforeEach
-  @Transactional
   void setUp() {
+    userRepository.deleteAll();   // Очистим от предыдущих тестов
+
     User sender = new User();
     sender.setName("sender");
 
@@ -72,12 +80,12 @@ class TransferServiceIT {
   }
 
   @Test
-  @Transactional
   void transferMoney_success_balancesAreUpdated() {
     // Act
     transferService.transferMoney("sender", recipientId, BigDecimal.valueOf(30));
 
-    // Assert — БЕЗ clear()  Там проблемы с правильными связями, и очисткой кеша, изучать....
+    // Assert — БЕЗ clear() flush()
+    // Так как нет транзакции. Но еще проблемы с правильными связями, и очисткой кеша, изучать....
     User senderFromDb = userRepository.findById(senderId).orElseThrow();
     User recipientFromDb = userRepository.findById(recipientId).orElseThrow();
 
@@ -86,6 +94,22 @@ class TransferServiceIT {
 
     assertThat(recipientFromDb.getAccount().getBalance())
         .isEqualByComparingTo("80");
+  }
+
+  @Test
+  void transferMoney_exception_shouldRollback() {
+    assertThatThrownBy(() ->
+        transferService.transferMoney("sender", recipientId, BigDecimal.valueOf(1000))
+    );
+
+    User sender = userRepository.findById(senderId).orElseThrow();
+    User recipient = userRepository.findById(recipientId).orElseThrow();
+
+    assertThat(sender.getAccount().getBalance())
+        .isEqualByComparingTo("100");
+
+    assertThat(recipient.getAccount().getBalance())
+        .isEqualByComparingTo("50");
   }
 }
 

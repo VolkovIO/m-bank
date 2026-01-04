@@ -48,8 +48,8 @@ public class User {
     public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof User)) return false;
-        User user = (User ) o;
-        return Objects.equals(id, user.id);
+        User other = (User) o;
+        return id != null && id.equals(other.id);
     }
 
     @Override
